@@ -156,6 +156,9 @@ export function ClientDateTimeScreen() {
   const [monthAnchor, setMonthAnchor] = useState(
     () => new Date(today.getFullYear(), today.getMonth(), 1),
   );
+  const [stripMonthTitle, setStripMonthTitle] = useState(() =>
+    monthTitle(today),
+  );
 
   useEffect(() => {
     if (!rescheduleId && services.length === 0) {
@@ -243,33 +246,50 @@ export function ClientDateTimeScreen() {
     [days],
   );
 
-  const stripEnd = useMemo(() => {
-    const d = new Date(today);
-    d.setDate(d.getDate() + (STRIP_DAYS - 1));
-    return d;
-  }, [today]);
-
-  /** Figma 21467:23199 — strip scrolls only ~2 weeks; farther dates via calendar. */
+  /** Figma 21467:23199 — always 14 day circles; farther dates via calendar. */
   const stripDays = useMemo(() => {
-    return days.filter((day) => {
-      const d = parseISODate(day.dateISO);
-      if (!d) return false;
-      return d >= today && d <= stripEnd;
-    });
-  }, [days, stripEnd, today]);
+    const byIso = new Map(days.map((d) => [d.dateISO, d]));
+    const out: DayGroup[] = [];
+    for (let i = 0; i < STRIP_DAYS; i++) {
+      const d = new Date(today);
+      d.setDate(today.getDate() + i);
+      const iso = dateKey(d);
+      const existing = byIso.get(iso);
+      if (existing) {
+        out.push(existing);
+        continue;
+      }
+      out.push({
+        key: iso,
+        dayLabel: monthTitle(d),
+        date: iso,
+        dateISO: iso,
+        dayNum: d.getDate(),
+        dow: DOW_SHORT[d.getDay()]!,
+        slots: [],
+      });
+    }
+    return out;
+  }, [days, today]);
 
   useEffect(() => {
-    if (days.length === 0) {
+    if (stripDays.length === 0 && days.length === 0) {
       setDayKey(null);
       return;
     }
-    if (!dayKey || !days.some((d) => d.key === dayKey)) {
-      // Prefer first day inside the strip; else first available (calendar-only).
+    if (
+      !dayKey ||
+      (!stripDays.some((d) => d.key === dayKey) &&
+        !days.some((d) => d.key === dayKey))
+    ) {
       setDayKey((stripDays[0] ?? days[0]!).key);
     }
   }, [dayKey, days, stripDays]);
 
-  const activeDay = days.find((d) => d.key === dayKey) ?? null;
+  const activeDay =
+    stripDays.find((d) => d.key === dayKey) ??
+    days.find((d) => d.key === dayKey) ??
+    null;
   const selected = slots.find((s) => s.id === selectedId);
   const cells = useMemo(() => buildMonthCells(monthAnchor), [monthAnchor]);
   const slotGroups = useMemo(
@@ -277,13 +297,39 @@ export function ClientDateTimeScreen() {
     [activeDay],
   );
 
-  const stripMonthTitle = useMemo(() => {
-    if (activeDay) {
-      const d = parseISODate(activeDay.dateISO);
-      if (d) return monthTitle(d);
-    }
-    return monthTitle(monthAnchor);
-  }, [activeDay, monthAnchor]);
+  /** Month label follows the leftmost visible round date while the strip scrolls. */
+  useEffect(() => {
+    const el = dateStripRef.current;
+    if (!el || loading) return;
+
+    const syncMonth = () => {
+      const nodes = el.querySelectorAll<HTMLElement>("[data-strip-date]");
+      if (nodes.length === 0) return;
+      const edge = el.scrollLeft;
+      let pick = nodes[0]!;
+      for (const node of nodes) {
+        // Switch once ~1/3 of the circle has entered from the left.
+        if (node.offsetLeft + node.offsetWidth * 0.35 >= edge) {
+          pick = node;
+          break;
+        }
+      }
+      const d = parseISODate(pick.dataset.stripDate ?? "");
+      if (d) setStripMonthTitle(monthTitle(d));
+    };
+
+    syncMonth();
+    el.addEventListener("scroll", syncMonth, { passive: true });
+    const ro =
+      typeof ResizeObserver !== "undefined"
+        ? new ResizeObserver(syncMonth)
+        : null;
+    ro?.observe(el);
+    return () => {
+      el.removeEventListener("scroll", syncMonth);
+      ro?.disconnect();
+    };
+  }, [loading, stripDays]);
 
   const choiceMeta = `${services.length} ${servicesCountWord(services.length)} · ${formatDurationLong(totals.totalMin)}`;
 
@@ -415,8 +461,6 @@ export function ClientDateTimeScreen() {
 
           {loading ? (
             <p className="ms-client-muted">Загрузка слотов…</p>
-          ) : days.length === 0 ? (
-            <p className="ms-client-muted">Нет доступных дат и времени</p>
           ) : (
             <>
               <section className="ms-client-dates" aria-label="Дата">
@@ -461,6 +505,7 @@ export function ClientDateTimeScreen() {
                         type="button"
                         role="tab"
                         aria-selected={on}
+                        data-strip-date={day.dateISO}
                         className={cx("ms-client-date-dot", on && "is-on")}
                         onClick={() => selectDay(day.key)}
                       >
@@ -479,26 +524,30 @@ export function ClientDateTimeScreen() {
                   className="ms-client-slots"
                   aria-label={activeDay.dayLabel}
                 >
-                  {slotGroups.map((group) => (
-                    <div key={group.label} className="ms-client-slot-group">
-                      <h3 className="ms-client-slot-period">{group.label}</h3>
-                      <div className="ms-client-slot-grid">
-                        {group.slots.map((slot) => {
-                          const on = selectedId === slot.id;
-                          return (
-                            <button
-                              key={slot.id}
-                              type="button"
-                              className={cx("ms-client-slot", on && "is-on")}
-                              onClick={() => setSelectedId(slot.id)}
-                            >
-                              {slot.time}
-                            </button>
-                          );
-                        })}
+                  {slotGroups.length === 0 ? (
+                    <p className="ms-client-muted">Нет свободного времени</p>
+                  ) : (
+                    slotGroups.map((group) => (
+                      <div key={group.label} className="ms-client-slot-group">
+                        <h3 className="ms-client-slot-period">{group.label}</h3>
+                        <div className="ms-client-slot-grid">
+                          {group.slots.map((slot) => {
+                            const on = selectedId === slot.id;
+                            return (
+                              <button
+                                key={slot.id}
+                                type="button"
+                                className={cx("ms-client-slot", on && "is-on")}
+                                onClick={() => setSelectedId(slot.id)}
+                              >
+                                {slot.time}
+                              </button>
+                            );
+                          })}
+                        </div>
                       </div>
-                    </div>
-                  ))}
+                    ))
+                  )}
                 </section>
               ) : null}
             </>
