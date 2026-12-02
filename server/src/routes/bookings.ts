@@ -9,6 +9,7 @@ import {
   getBookingByAccessToken,
   listClientBookings,
   markPaid,
+  partitionClientBookings,
   rescheduleBooking,
 } from "../db/bookings.js";
 import { ensureClientFromBooking } from "../db/clients.js";
@@ -189,14 +190,25 @@ bookingsRouter.post("/", requireSession, async (req: AuthedRequest, res) => {
 bookingsRouter.get("/mine", requireSession, async (req: AuthedRequest, res) => {
   const tg = req.telegramUser!;
   const rows = await listClientBookings(tg.id);
-  const enriched = await Promise.all(
-    rows.map(async (b) => {
-      const withToken = await ensureBookingAccessToken(b);
-      const profile = await getProfile(withToken.master_id);
-      return serializeClientBooking(withToken, profile);
-    }),
-  );
-  res.json({ bookings: enriched });
+  const { upcoming, history } = partitionClientBookings(rows);
+  async function enrich(list: typeof rows) {
+    return Promise.all(
+      list.map(async (b) => {
+        const withToken = await ensureBookingAccessToken(b);
+        const profile = await getProfile(withToken.master_id);
+        return serializeClientBooking(withToken, profile);
+      }),
+    );
+  }
+  const [upcomingView, historyView] = await Promise.all([
+    enrich(upcoming),
+    enrich(history),
+  ]);
+  res.json({
+    bookings: upcomingView,
+    upcoming: upcomingView,
+    history: historyView,
+  });
 });
 
 /** Opaque token deep-link: /api/bookings/t/:token */

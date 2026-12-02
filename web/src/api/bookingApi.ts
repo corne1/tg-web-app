@@ -41,8 +41,19 @@ export async function createBooking(input: {
   });
 }
 
-export async function fetchMyBookings(): Promise<{ bookings: ClientBooking[] }> {
-  return request("/api/bookings/mine");
+export async function fetchMyBookings(): Promise<{
+  bookings: ClientBooking[];
+  upcoming: ClientBooking[];
+  history: ClientBooking[];
+}> {
+  const data = await request<{
+    bookings?: ClientBooking[];
+    upcoming?: ClientBooking[];
+    history?: ClientBooking[];
+  }>("/api/bookings/mine");
+  const upcoming = data.upcoming ?? data.bookings ?? [];
+  const history = data.history ?? [];
+  return { bookings: upcoming, upcoming, history };
 }
 
 export async function fetchClientBooking(

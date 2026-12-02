@@ -5,7 +5,35 @@ import {
 } from "./bookingRules.js";
 import { bookingServiceTitles } from "../db/bookings.js";
 import type { BookingRow, MasterProfileRow } from "../db/types.js";
-import { formatDateLabel, formatTime } from "../services/time.js";
+import {
+  formatDateLabel,
+  formatTime,
+  zonedParts,
+} from "../services/time.js";
+
+const DAY_LONG = [
+  "Воскресенье",
+  "Понедельник",
+  "Вторник",
+  "Среда",
+  "Четверг",
+  "Пятница",
+  "Суббота",
+];
+const MONTH_LONG = [
+  "января",
+  "февраля",
+  "марта",
+  "апреля",
+  "мая",
+  "июня",
+  "июля",
+  "августа",
+  "сентября",
+  "октября",
+  "ноября",
+  "декабря",
+];
 
 function ruHoursLabel(hours: number): string {
   const n = Math.max(0, Math.round(hours));
@@ -66,21 +94,49 @@ export function serializeClientBooking(
   const priceLabel = booking.price_from
     ? `от ${booking.price.toLocaleString("ru-RU")} ₽`
     : `${booking.price.toLocaleString("ru-RU")} ₽`;
+  const parts = zonedParts(new Date(booking.starts_at), tz);
+  const today = zonedParts(new Date(), tz);
+  const tomorrow = zonedParts(new Date(Date.now() + 86400000), tz);
+  const isToday =
+    parts.year === today.year &&
+    parts.month === today.month &&
+    parts.day === today.day;
+  const isTomorrow =
+    parts.year === tomorrow.year &&
+    parts.month === tomorrow.month &&
+    parts.day === tomorrow.day;
+  const dateShort = `${parts.day} ${MONTH_LONG[parts.month - 1]}`;
+  const relativeDay = isToday ? "today" : isTomorrow ? "tomorrow" : "later";
 
   return {
     id: booking.id,
     startsAt: booking.starts_at,
     date: formatDateLabel(booking.starts_at, tz),
+    dateShort,
+    weekday: DAY_LONG[parts.weekday] ?? "",
+    relativeDay,
     time: formatTime(booking.starts_at, tz),
     masterId: booking.master_id,
     masterName: profile?.name ?? "Мастер",
     masterAvatarUrl: profile?.avatar_url ?? null,
+    masterServiceTypeCode: profile?.service_type_code ?? null,
     duration: booking.duration_min,
     price: booking.price,
     priceLabel,
     status: booking.status,
     cancelHours,
     serviceTitles: titles,
+    services: booking.services.map((s) => ({
+      id: s.id,
+      title: s.title,
+      durationMin: s.duration_min,
+      price: s.price,
+      priceMode: s.price_mode,
+      priceLabel:
+        s.price_mode === "from"
+          ? `от ${s.price.toLocaleString("ru-RU")} ₽`
+          : `${s.price.toLocaleString("ru-RU")} ₽`,
+    })),
     clientName: booking.client_name,
     placeChoice: booking.place_choice,
     placeAddress: booking.place_address,

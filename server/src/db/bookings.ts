@@ -339,20 +339,35 @@ export async function listClientBookings(
   clientId: number,
 ): Promise<BookingRow[]> {
   return withDb(async (db) => {
-    const now = new Date().toISOString();
     const result = await db.execute({
       sql: `SELECT * FROM bookings
         WHERE client_id = ?
-          AND status != 'cancelled'
-          AND starts_at >= ?
-        ORDER BY starts_at ASC`,
-      args: [clientId, now],
+        ORDER BY starts_at DESC`,
+      args: [clientId],
     });
     return hydrateBookings(
       db,
       result.rows as unknown as Record<string, unknown>[],
     );
   });
+}
+
+/** Upcoming: active future; history: past or cancelled (newest first). */
+export function partitionClientBookings(
+  rows: BookingRow[],
+  nowIso = new Date().toISOString(),
+): { upcoming: BookingRow[]; history: BookingRow[] } {
+  const upcoming: BookingRow[] = [];
+  const history: BookingRow[] = [];
+  for (const row of rows) {
+    if (row.status === "cancelled" || row.starts_at < nowIso) {
+      history.push(row);
+    } else {
+      upcoming.push(row);
+    }
+  }
+  upcoming.sort((a, b) => a.starts_at.localeCompare(b.starts_at));
+  return { upcoming, history };
 }
 
 export async function cancelBooking(

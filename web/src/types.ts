@@ -121,20 +121,35 @@ export interface PublicMaster {
   bookingEnabled?: boolean;
 }
 
+export interface ClientBookingServiceLine {
+  id: string;
+  title: string;
+  durationMin: number;
+  price: number;
+  priceMode: "fixed" | "from";
+  priceLabel: string;
+}
+
 export interface ClientBooking {
   id: string;
   startsAt: string;
   date: string;
+  /** e.g. «12 декабря» in master timezone */
+  dateShort?: string;
+  weekday?: string;
+  relativeDay?: "today" | "tomorrow" | "later";
   time: string;
   masterId: number;
   masterName: string;
   masterAvatarUrl?: string | null;
+  masterServiceTypeCode?: string | null;
   duration?: number;
   price?: number;
   priceLabel?: string;
   status?: SessionStatus;
   cancelHours?: number;
   serviceTitles?: string[];
+  services?: ClientBookingServiceLine[];
   clientName?: string;
   placeChoice?: "studio" | "visit" | null;
   placeAddress?: string | null;
