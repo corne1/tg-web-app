@@ -33,8 +33,8 @@ export type DatePickerSheetProps = {
   /** Figma 21467:30507 schedule legend — pill + info icon. */
   legendInfo?: boolean;
   /**
-   * `fill` — solid purple + white numeral (Figma 21467:30549).
-   * `ring` — outline only.
+   * `ring` — purple outline only (Figma 21467:30549).
+   * `fill` — solid purple + white numeral.
    * `soft` — purple-soft fill.
    */
   selectedVariant?: "ring" | "fill" | "soft";
@@ -86,7 +86,7 @@ export function DatePickerSheet({
   isDisabled,
   legendLabel = "Есть записи",
   legendInfo = false,
-  selectedVariant = "fill",
+  selectedVariant = "ring",
   hideOutOfMonth = false,
 }: DatePickerSheetProps) {
   const [draft, setDraft] = useState(selected);

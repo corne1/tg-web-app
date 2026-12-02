@@ -406,7 +406,7 @@ export function ScheduleScreen() {
         hasMarker={(day) => bookedDayKeys.has(dayKey(day))}
         legendLabel="Есть записи"
         legendInfo
-        selectedVariant="fill"
+        selectedVariant="ring"
         onClose={() => setDateSheetOpen(false)}
         onConfirm={(day) => {
           selectDay(day);

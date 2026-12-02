@@ -535,7 +535,7 @@ export function ClientDateTimeScreen() {
           day < today || !daysWithSlots.has(dateKey(day))
         }
         legendLabel="Есть свободное время"
-        selectedVariant="fill"
+        selectedVariant="ring"
         hideOutOfMonth
         onClose={() => setCalOpen(false)}
         onSelectDay={(day) => selectDay(dateKey(day))}
