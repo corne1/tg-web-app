@@ -26,8 +26,9 @@ import type { ClientBooking, TimeSlot } from "../../types";
 import {
   BottomSheet,
   Button,
-  SheetFooter,
-  SheetHeader,
+  ChevronRightIcon,
+  CloseIcon,
+  IconButton,
   SheetSimpleHeader,
   cx,
 } from "../../ui";
@@ -558,17 +559,26 @@ export function ClientDateTimeScreen() {
       <BottomSheet
         open={calOpen}
         onClose={() => setCalOpen(false)}
-        sheetClassName="ms-sheet-picker ms-client-cal-sheet-root"
+        sheetClassName="ms-client-cal-sheet-root"
       >
-        <SheetHeader
-          title="Выберите дату"
-          onClose={() => setCalOpen(false)}
-        />
-        <div className="ms-nb-cal ms-client-cal-sheet">
-          <div className="ms-nb-cal-head">
+        {/* Figma 21467:29729 — 16px inset head + circular days */}
+        <div className="ms-client-cal-head">
+          <span className="ms-client-cal-head-side" aria-hidden />
+          <h3 className="ms-client-cal-head-title">Выберите дату</h3>
+          <IconButton
+            label="Закрыть"
+            className="ms-client-cal-close"
+            onClick={() => setCalOpen(false)}
+          >
+            <CloseIcon />
+          </IconButton>
+        </div>
+
+        <div className="ms-client-cal-panel">
+          <div className="ms-client-cal-month">
             <button
               type="button"
-              className="ms-nb-cal-nav"
+              className="ms-client-cal-nav"
               aria-label="Предыдущий месяц"
               onClick={() =>
                 setMonthAnchor(
@@ -580,12 +590,14 @@ export function ClientDateTimeScreen() {
                 )
               }
             >
-              ‹
+              <ChevronRightIcon className="ms-client-cal-chevron is-prev" />
             </button>
-            <p className="ms-nb-cal-title">{monthTitle(monthAnchor)}</p>
+            <p className="ms-client-cal-month-title">
+              {monthTitle(monthAnchor)}
+            </p>
             <button
               type="button"
-              className="ms-nb-cal-nav"
+              className="ms-client-cal-nav"
               aria-label="Следующий месяц"
               onClick={() =>
                 setMonthAnchor(
@@ -597,15 +609,15 @@ export function ClientDateTimeScreen() {
                 )
               }
             >
-              ›
+              <ChevronRightIcon />
             </button>
           </div>
-          <div className="ms-nb-cal-dow">
+          <div className="ms-client-cal-dow" aria-hidden>
             {DOW.map((d) => (
               <span key={d}>{d}</span>
             ))}
           </div>
-          <div className="ms-nb-cal-grid">
+          <div className="ms-client-cal-grid" role="grid" aria-label="Календарь">
             {cells.map((day) => {
               const inMonth = day.getMonth() === monthAnchor.getMonth();
               const past = day < today;
@@ -616,19 +628,20 @@ export function ClientDateTimeScreen() {
                 <button
                   key={iso}
                   type="button"
+                  role="gridcell"
+                  aria-selected={isSelected}
                   disabled={!inMonth || past || !working}
                   className={cx(
-                    "ms-nb-cal-day",
+                    "ms-client-cal-day",
                     !inMonth && "is-out",
                     isSelected && "is-on",
                     sameDay(day, today) && "is-today",
-                    working && inMonth && !past && "has-slots",
                   )}
                   onClick={() => selectDay(iso)}
                 >
-                  {day.getDate()}
+                  <span className="ms-client-cal-day-num">{day.getDate()}</span>
                   {working && inMonth && !past ? (
-                    <span className="ms-nb-cal-day-dot" aria-hidden />
+                    <span className="ms-client-cal-day-dot" aria-hidden />
                   ) : null}
                 </button>
               );
@@ -639,15 +652,14 @@ export function ClientDateTimeScreen() {
             Есть свободное время
           </p>
         </div>
-        <SheetFooter>
-          <button
-            type="button"
-            className={cx("ms-btn", "ms-btn-primary", "ms-nb-continue")}
-            onClick={() => setCalOpen(false)}
-          >
-            Готово
-          </button>
-        </SheetFooter>
+
+        <button
+          type="button"
+          className={cx("ms-btn", "ms-btn-primary", "ms-client-cal-done")}
+          onClick={() => setCalOpen(false)}
+        >
+          Готово
+        </button>
       </BottomSheet>
 
       <BottomSheet open={confirmOpen} onClose={() => setConfirmOpen(false)}>
