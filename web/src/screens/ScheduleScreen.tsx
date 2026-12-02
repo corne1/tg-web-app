@@ -11,7 +11,7 @@ import timerIcon from "../assets/cabinet/timer.svg";
 import usersRoundIcon from "../assets/cabinet/users-round.svg";
 import { ScheduleListSkeleton } from "../components/calendar/Skeleton";
 import { MasterTabBar } from "../components/master/MasterTabBar";
-import { ScheduleDateSheet } from "../components/master/ScheduleDateSheet";
+import { DatePickerSheet } from "../components/DatePickerSheet";
 import { useBackButton } from "../hooks/useBackButton";
 import { useMainButton } from "../hooks/useMainButton";
 import { dateToISO, emptyBookingDraft, writeBookingDraft } from "../lib/bookingDraft";
@@ -400,10 +400,13 @@ export function ScheduleScreen() {
 
       <MasterTabBar />
 
-      <ScheduleDateSheet
+      <DatePickerSheet
         open={dateSheetOpen}
         selected={selectedDate}
-        hasBooking={(day) => bookedDayKeys.has(dayKey(day))}
+        hasMarker={(day) => bookedDayKeys.has(dayKey(day))}
+        legendLabel="Есть записи"
+        legendInfo
+        selectedVariant="ring"
         onClose={() => setDateSheetOpen(false)}
         onConfirm={(day) => {
           selectDay(day);

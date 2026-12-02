@@ -1,12 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { WEEKDAYS } from "../../lib/masterDraft";
+import { WEEKDAYS } from "../lib/masterDraft";
 import {
   addDays,
   monthTitle,
   sameDay,
   startOfWeek,
   MONTHS_GEN,
-} from "../../lib/scheduleUi";
+} from "../lib/scheduleUi";
 import {
   BottomSheet,
   Button,
@@ -14,14 +14,32 @@ import {
   CloseIcon,
   IconButton,
   cx,
-} from "../../ui";
+} from "../ui";
 
-type Props = {
+export type DatePickerSheetProps = {
   open: boolean;
   selected: Date;
-  hasBooking: (day: Date) => boolean;
   onClose: () => void;
+  /** Called when user taps Готово with the draft day. */
   onConfirm: (day: Date) => void;
+  /** Optional live callback when a day is tapped (before Готово). */
+  onSelectDay?: (day: Date) => void;
+  title?: string;
+  /** Purple under-dot (slots / bookings). */
+  hasMarker?: (day: Date) => boolean;
+  /** Disable day (past, no slots, …). */
+  isDisabled?: (day: Date) => boolean;
+  legendLabel?: string;
+  /** Figma 21467:30507 schedule legend — pill + info icon. */
+  legendInfo?: boolean;
+  /**
+   * `ring` — outline (Figma schedule 21467:30507).
+   * `fill` — solid purple (client booking calendar).
+   * `soft` — purple-soft fill.
+   */
+  selectedVariant?: "ring" | "fill" | "soft";
+  /** Hide cells outside the visible month (client booking). */
+  hideOutOfMonth?: boolean;
 };
 
 function monthGrid(anchor: Date): Date[] {
@@ -56,13 +74,21 @@ function LegendInfoIcon() {
   );
 }
 
-export function ScheduleDateSheet({
+/** Figma 21467:30507 — shared date bottom sheet (schedule + client booking). */
+export function DatePickerSheet({
   open,
   selected,
-  hasBooking,
   onClose,
   onConfirm,
-}: Props) {
+  onSelectDay,
+  title = "Выберите дату",
+  hasMarker,
+  isDisabled,
+  legendLabel = "Есть записи",
+  legendInfo = false,
+  selectedVariant = "ring",
+  hideOutOfMonth = false,
+}: DatePickerSheetProps) {
   const [draft, setDraft] = useState(selected);
   const [month, setMonth] = useState(
     () => new Date(selected.getFullYear(), selected.getMonth(), 1),
@@ -78,6 +104,11 @@ export function ScheduleDateSheet({
   }, [open, selected]);
 
   const cells = useMemo(() => monthGrid(month), [month]);
+  const today = useMemo(() => {
+    const d = new Date();
+    d.setHours(0, 0, 0, 0);
+    return d;
+  }, []);
 
   const shiftMonth = (delta: number) => {
     setMonth(
@@ -87,6 +118,7 @@ export function ScheduleDateSheet({
 
   const pick = (day: Date) => {
     setDraft(day);
+    onSelectDay?.(day);
     if (
       day.getMonth() !== month.getMonth() ||
       day.getFullYear() !== month.getFullYear()
@@ -96,37 +128,33 @@ export function ScheduleDateSheet({
   };
 
   return (
-    <BottomSheet
-      open={open}
-      onClose={onClose}
-      sheetClassName="ms-cab-date-sheet"
-    >
-      <div className="ms-cab-date-head">
-        <span className="ms-cab-date-head-side" aria-hidden />
-        <h3 className="ms-sheet-toolbar-title">Выберите дату</h3>
+    <BottomSheet open={open} onClose={onClose} sheetClassName="ms-date-sheet">
+      <div className="ms-date-head">
+        <span className="ms-date-head-side" aria-hidden />
+        <h3 className="ms-date-head-title">{title}</h3>
         <IconButton
           label="Закрыть"
-          className="ms-cab-date-close"
+          className="ms-date-close"
           onClick={onClose}
         >
           <CloseIcon />
         </IconButton>
       </div>
 
-      <div className="ms-cab-date-cal">
-        <div className="ms-cab-date-month">
+      <div className={cx("ms-date-cal", hideOutOfMonth && "is-panel")}>
+        <div className="ms-date-month">
           <button
             type="button"
-            className="ms-cab-date-nav"
+            className="ms-date-nav"
             aria-label="Предыдущий месяц"
             onClick={() => shiftMonth(-1)}
           >
-            <ChevronRightIcon className="ms-cab-date-chevron is-prev" />
+            <ChevronRightIcon className="ms-date-chevron is-prev" />
           </button>
-          <p className="ms-cab-date-month-title">{monthTitle(month)}</p>
+          <p className="ms-date-month-title">{monthTitle(month)}</p>
           <button
             type="button"
-            className="ms-cab-date-nav"
+            className="ms-date-nav"
             aria-label="Следующий месяц"
             onClick={() => shiftMonth(1)}
           >
@@ -134,17 +162,20 @@ export function ScheduleDateSheet({
           </button>
         </div>
 
-        <div className="ms-cab-date-dow" aria-hidden>
+        <div className="ms-date-dow" aria-hidden>
           {WEEKDAYS.map((day) => (
             <span key={day.id}>{day.short}</span>
           ))}
         </div>
 
-        <div className="ms-cab-date-grid" role="grid" aria-label="Календарь">
+        <div className="ms-date-grid" role="grid" aria-label="Календарь">
           {cells.map((day) => {
             const inMonth = day.getMonth() === month.getMonth();
             const on = sameDay(day, draft);
-            const booked = hasBooking(day);
+            const marked = Boolean(hasMarker?.(day));
+            const hidden = !inMonth && hideOutOfMonth;
+            const blocked = Boolean(isDisabled?.(day));
+            const disabled = hidden || blocked;
             const label = `${day.getDate()} ${MONTHS_GEN[day.getMonth()]}`;
             return (
               <button
@@ -153,32 +184,47 @@ export function ScheduleDateSheet({
                 role="gridcell"
                 aria-selected={on}
                 aria-label={label}
+                disabled={disabled}
                 className={cx(
-                  "ms-cab-date-day",
-                  !inMonth && "is-out",
+                  "ms-date-day",
+                  `is-${selectedVariant}`,
+                  hidden && "is-out",
+                  !inMonth && !hideOutOfMonth && "is-muted",
                   on && "is-on",
+                  sameDay(day, today) && "is-today",
                 )}
                 onClick={() => pick(day)}
               >
-                <span className="ms-cab-date-num">{day.getDate()}</span>
-                {booked ? (
-                  <span className="ms-cab-date-dot" aria-hidden />
+                <span className="ms-date-num">{day.getDate()}</span>
+                {marked && inMonth ? (
+                  <span className="ms-date-dot" aria-hidden />
                 ) : null}
               </button>
             );
           })}
         </div>
+
+        {hideOutOfMonth ? (
+          <p className="ms-date-legend-inline">
+            <span className="ms-date-legend-dash" aria-hidden />
+            {legendLabel}
+          </p>
+        ) : null}
       </div>
 
-      <div className="ms-cab-date-legend">
-        <span className="ms-cab-date-legend-label">
-          <span className="ms-cab-date-legend-dot" aria-hidden />
-          Есть записи
-        </span>
-        <span className="ms-cab-date-legend-info" aria-hidden>
-          <LegendInfoIcon />
-        </span>
-      </div>
+      {!hideOutOfMonth ? (
+        <div className="ms-date-legend">
+          <span className="ms-date-legend-label">
+            <span className="ms-date-legend-dot" aria-hidden />
+            {legendLabel}
+          </span>
+          {legendInfo ? (
+            <span className="ms-date-legend-info" aria-hidden>
+              <LegendInfoIcon />
+            </span>
+          ) : null}
+        </div>
+      ) : null}
 
       <Button onClick={() => onConfirm(draft)}>Готово</Button>
     </BottomSheet>

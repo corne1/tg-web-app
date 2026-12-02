@@ -6,6 +6,7 @@ import {
   fetchSlots,
   rescheduleBooking,
 } from "../../api";
+import { DatePickerSheet } from "../../components/DatePickerSheet";
 import { ClientFlowShell } from "../../components/client/ClientFlowShell";
 import { MsArrowRight } from "../../components/master/MsArrowRight";
 import { ServiceSparkIcon } from "../../components/master/ServiceSparkIcon";
@@ -21,14 +22,11 @@ import {
   resolveClientServices,
   servicesCountWord,
 } from "../../lib/clientBookingDraft";
-import { monthTitle, sameDay } from "../../lib/scheduleUi";
+import { monthTitle } from "../../lib/scheduleUi";
 import type { ClientBooking, TimeSlot } from "../../types";
 import {
   BottomSheet,
   Button,
-  ChevronRightIcon,
-  CloseIcon,
-  IconButton,
   SheetSimpleHeader,
   cx,
 } from "../../ui";
@@ -43,7 +41,6 @@ type DayGroup = {
   slots: TimeSlot[];
 };
 
-const DOW = ["Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс"];
 const DOW_SHORT = ["Вс", "Пн", "Вт", "Ср", "Чт", "Пт", "Сб"];
 /** Horizontal strip: nearest two weeks; calendar covers the full slots horizon. */
 const STRIP_DAYS = 14;
@@ -67,21 +64,6 @@ function parseISODate(iso: string): Date | null {
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso);
   if (!m) return null;
   return new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
-}
-
-function buildMonthCells(anchor: Date): Date[] {
-  const year = anchor.getFullYear();
-  const month = anchor.getMonth();
-  const first = new Date(year, month, 1);
-  const startPad = (first.getDay() + 6) % 7;
-  const start = new Date(year, month, 1 - startPad);
-  const cells: Date[] = [];
-  for (let i = 0; i < 42; i++) {
-    cells.push(
-      new Date(start.getFullYear(), start.getMonth(), start.getDate() + i),
-    );
-  }
-  return cells;
 }
 
 function hmToMin(hm: string): number {
@@ -154,9 +136,6 @@ export function ClientDateTimeScreen() {
     d.setHours(0, 0, 0, 0);
     return d;
   }, []);
-  const [monthAnchor, setMonthAnchor] = useState(
-    () => new Date(today.getFullYear(), today.getMonth(), 1),
-  );
   const [stripMonthTitle, setStripMonthTitle] = useState(() =>
     monthTitle(today),
   );
@@ -292,11 +271,17 @@ export function ClientDateTimeScreen() {
     days.find((d) => d.key === dayKey) ??
     null;
   const selected = slots.find((s) => s.id === selectedId);
-  const cells = useMemo(() => buildMonthCells(monthAnchor), [monthAnchor]);
   const slotGroups = useMemo(
     () => (activeDay ? groupDaySlots(activeDay.slots) : []),
     [activeDay],
   );
+  const calendarSelected = useMemo(() => {
+    if (dayKey) {
+      const d = parseISODate(dayKey);
+      if (d) return d;
+    }
+    return today;
+  }, [dayKey, today]);
 
   /** Month label follows the leftmost visible round date while the strip scrolls. */
   useEffect(() => {
@@ -380,10 +365,6 @@ export function ClientDateTimeScreen() {
   const selectDay = useCallback((iso: string) => {
     setDayKey(iso);
     setSelectedId(null);
-    const d = parseISODate(iso);
-    if (d) {
-      setMonthAnchor(new Date(d.getFullYear(), d.getMonth(), 1));
-    }
   }, []);
 
   useBackButton(goBack);
@@ -471,17 +452,7 @@ export function ClientDateTimeScreen() {
                     type="button"
                     className="ms-client-cal-btn"
                     aria-label="Открыть календарь"
-                    onClick={() => {
-                      if (activeDay) {
-                        const d = parseISODate(activeDay.dateISO);
-                        if (d) {
-                          setMonthAnchor(
-                            new Date(d.getFullYear(), d.getMonth(), 1),
-                          );
-                        }
-                      }
-                      setCalOpen(true);
-                    }}
+                    onClick={() => setCalOpen(true)}
                   >
                     <img
                       src={calendarIcon}
@@ -556,111 +527,23 @@ export function ClientDateTimeScreen() {
         </div>
       </ClientFlowShell>
 
-      <BottomSheet
+      <DatePickerSheet
         open={calOpen}
+        selected={calendarSelected}
+        hasMarker={(day) => daysWithSlots.has(dateKey(day))}
+        isDisabled={(day) =>
+          day < today || !daysWithSlots.has(dateKey(day))
+        }
+        legendLabel="Есть свободное время"
+        selectedVariant="fill"
+        hideOutOfMonth
         onClose={() => setCalOpen(false)}
-        sheetClassName="ms-client-cal-sheet-root"
-      >
-        {/* Figma 21467:29729 — 16px inset head + circular days */}
-        <div className="ms-client-cal-head">
-          <span className="ms-client-cal-head-side" aria-hidden />
-          <h3 className="ms-client-cal-head-title">Выберите дату</h3>
-          <IconButton
-            label="Закрыть"
-            className="ms-client-cal-close"
-            onClick={() => setCalOpen(false)}
-          >
-            <CloseIcon />
-          </IconButton>
-        </div>
-
-        <div className="ms-client-cal-panel">
-          <div className="ms-client-cal-month">
-            <button
-              type="button"
-              className="ms-client-cal-nav"
-              aria-label="Предыдущий месяц"
-              onClick={() =>
-                setMonthAnchor(
-                  new Date(
-                    monthAnchor.getFullYear(),
-                    monthAnchor.getMonth() - 1,
-                    1,
-                  ),
-                )
-              }
-            >
-              <ChevronRightIcon className="ms-client-cal-chevron is-prev" />
-            </button>
-            <p className="ms-client-cal-month-title">
-              {monthTitle(monthAnchor)}
-            </p>
-            <button
-              type="button"
-              className="ms-client-cal-nav"
-              aria-label="Следующий месяц"
-              onClick={() =>
-                setMonthAnchor(
-                  new Date(
-                    monthAnchor.getFullYear(),
-                    monthAnchor.getMonth() + 1,
-                    1,
-                  ),
-                )
-              }
-            >
-              <ChevronRightIcon />
-            </button>
-          </div>
-          <div className="ms-client-cal-dow" aria-hidden>
-            {DOW.map((d) => (
-              <span key={d}>{d}</span>
-            ))}
-          </div>
-          <div className="ms-client-cal-grid" role="grid" aria-label="Календарь">
-            {cells.map((day) => {
-              const inMonth = day.getMonth() === monthAnchor.getMonth();
-              const past = day < today;
-              const iso = dateKey(day);
-              const working = daysWithSlots.has(iso);
-              const isSelected = dayKey === iso;
-              return (
-                <button
-                  key={iso}
-                  type="button"
-                  role="gridcell"
-                  aria-selected={isSelected}
-                  disabled={!inMonth || past || !working}
-                  className={cx(
-                    "ms-client-cal-day",
-                    !inMonth && "is-out",
-                    isSelected && "is-on",
-                    sameDay(day, today) && "is-today",
-                  )}
-                  onClick={() => selectDay(iso)}
-                >
-                  <span className="ms-client-cal-day-num">{day.getDate()}</span>
-                  {working && inMonth && !past ? (
-                    <span className="ms-client-cal-day-dot" aria-hidden />
-                  ) : null}
-                </button>
-              );
-            })}
-          </div>
-          <p className="ms-client-cal-legend">
-            <span className="ms-client-cal-legend-dot" aria-hidden />
-            Есть свободное время
-          </p>
-        </div>
-
-        <button
-          type="button"
-          className={cx("ms-btn", "ms-btn-primary", "ms-client-cal-done")}
-          onClick={() => setCalOpen(false)}
-        >
-          Готово
-        </button>
-      </BottomSheet>
+        onSelectDay={(day) => selectDay(dateKey(day))}
+        onConfirm={(day) => {
+          selectDay(dateKey(day));
+          setCalOpen(false);
+        }}
+      />
 
       <BottomSheet open={confirmOpen} onClose={() => setConfirmOpen(false)}>
         <SheetSimpleHeader title="Подтвердить перенос" />
