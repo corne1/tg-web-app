@@ -195,10 +195,12 @@ export function DatePickerSheet({
                 )}
                 onClick={() => pick(day)}
               >
-                <span className="ms-date-num">{day.getDate()}</span>
-                {marked && inMonth ? (
-                  <span className="ms-date-dot" aria-hidden />
-                ) : null}
+                <span className="ms-date-num">
+                  <span className="ms-date-num-text">{day.getDate()}</span>
+                  {marked && inMonth ? (
+                    <span className="ms-date-dot" aria-hidden />
+                  ) : null}
+                </span>
               </button>
             );
           })}

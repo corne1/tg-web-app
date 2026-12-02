@@ -105,8 +105,7 @@
 
 .ms-date-day {
   appearance: none;
-  position: relative;
-  height: 44px;
+  height: 48px;
   padding: 0;
   border: none;
   background: transparent;
@@ -117,24 +116,37 @@
   justify-content: center;
 }
 
+/* Figma 21467:30549 — vertical oval; marker sits inside */
 .ms-date-num {
+  position: relative;
   width: 36px;
-  height: 36px;
+  height: 44px;
   border-radius: var(--ms-radius-full);
-  display: grid;
-  place-items: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 6px 0 10px;
+  box-sizing: border-box;
+}
+
+.ms-date-num-text {
   font-size: 14px;
   font-weight: 500;
   letter-spacing: -0.14px;
   line-height: 20px;
-  box-sizing: border-box;
+  height: 20px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: inherit;
 }
 
 .ms-date-day.is-out {
   visibility: hidden;
 }
 
-.ms-date-day.is-muted .ms-date-num {
+.ms-date-day.is-muted .ms-date-num-text {
   color: var(--ms-tertiary);
 }
 
@@ -142,43 +154,55 @@
   cursor: default;
 }
 
-.ms-date-day:disabled .ms-date-num {
+.ms-date-day:disabled .ms-date-num-text {
   color: var(--ms-tertiary);
   opacity: 0.45;
 }
 
 .ms-date-day.is-today:not(.is-on) .ms-date-num {
   box-shadow: inset 0 0 0 1.5px var(--ms-purple);
+}
+
+.ms-date-day.is-today:not(.is-on) .ms-date-num-text {
   color: var(--ms-purple);
 }
 
-/* Figma 21467:30549 — selected = purple ring, no fill */
+/* Figma 21467:30549 — purple oval ring, ink numeral, marker inside */
 .ms-date-day.is-ring.is-on .ms-date-num {
   box-shadow: inset 0 0 0 1.5px var(--ms-purple);
-  color: var(--ms-purple);
   background: transparent;
+}
+
+.ms-date-day.is-ring.is-on .ms-date-num-text {
+  color: var(--ms-ink);
 }
 
 .ms-date-day.is-fill.is-on .ms-date-num {
   background: var(--ms-purple);
-  color: #fff;
   box-shadow: none;
+}
+
+.ms-date-day.is-fill.is-on .ms-date-num-text {
+  color: #fff;
 }
 
 .ms-date-day.is-soft.is-on .ms-date-num {
   background: var(--ms-purple-soft);
-  color: var(--ms-purple);
   box-shadow: none;
+}
+
+.ms-date-day.is-soft.is-on .ms-date-num-text {
+  color: var(--ms-purple);
 }
 
 .ms-date-dot {
   position: absolute;
   left: 50%;
-  bottom: 2px;
+  bottom: 6px;
+  transform: translateX(-50%);
   width: 4px;
-  height: 4px;
-  margin-left: -2px;
-  border-radius: 50%;
+  height: 2px;
+  border-radius: var(--ms-radius-full);
   background: var(--ms-purple);
 }
 
